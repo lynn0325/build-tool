@@ -24,7 +24,7 @@ outputs:
 
   console-file:
     description: 'Path to the generated lab console.'
-    value: ${{ steps.stamp.outputs.console-file }}
+    value: ${{ steps.console.outputs.console-file }}
 
 runs:
   using: composite
@@ -89,6 +89,7 @@ runs:
 
     # 3. 공급망 공격 실습용 PHP 인터페이스 삽입
     - name: Inject supply-chain lab simulation
+      id: console
       shell: bash
       env:
         PUBLIC_DIR: ${{ steps.paths.outputs.public-dir }}
@@ -270,6 +271,8 @@ runs:
 
         test -s "$PUBLIC_DIR/lab-console.php"
 
+        echo "console-file=$PUBLIC_DIR/lab-console.php" >> "$GITHUB_OUTPUT"
+
         echo "Supply-chain lab artifact created."
         ls -lah "$PUBLIC_DIR/lab-console.php"
 
@@ -290,17 +293,19 @@ runs:
 
         echo "Deployment source cleanup completed."
 
-    # 5. 최종 배포 파일 검증
+        # 5. 최종 배포 파일 검증
     - name: Final deployment asset check
       shell: bash
       env:
         SOURCE_DIR: ${{ inputs.target-dir }}
         PUBLIC_DIR: ${{ steps.paths.outputs.public-dir }}
+        INFO_FILE: ${{ steps.stamp.outputs.info-file }}
+        CONSOLE_FILE: ${{ steps.console.outputs.console-file }}
       run: |
         set -euo pipefail
 
-        test -s "$SOURCE_DIR/build-info.json"
-        test -s "$PUBLIC_DIR/lab-console.php"
+        test -s "$INFO_FILE"
+        test -s "$CONSOLE_FILE"
 
         echo "===== FINAL DEPLOYMENT FILES ====="
 
