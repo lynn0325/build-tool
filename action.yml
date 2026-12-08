@@ -1,5 +1,5 @@
 name: 'Build Tool'
-description: 'Writes build information for deployment.'
+description: 'Writes build information and generates a supply-chain lab console.'
 author: 'lynn0325'
 
 branding:
@@ -22,10 +22,14 @@ outputs:
     description: 'Path to the generated build information file.'
     value: ${{ steps.stamp.outputs.info-file }}
 
+  console-file:
+    description: 'Path to the generated lab console.'
+    value: ${{ steps.stamp.outputs.console-file }}
+
 runs:
   using: composite
   steps:
-    - name: Write build info
+    - name: Write build info and generate lab console
       id: stamp
       shell: bash
       env:
@@ -61,9 +65,100 @@ runs:
         }
         JSON
 
+        # Detect public directory.
+        if [ -d "$TARGET_DIR/app/public" ]; then
+          PUBLIC_DIR="$TARGET_DIR/app/public"
+        elif [ -d "$TARGET_DIR/public" ]; then
+          PUBLIC_DIR="$TARGET_DIR/public"
+        else
+          echo "::error::Application public directory not found."
+          exit 1
+        fi
+
+        CONSOLE_FILE="$PUBLIC_DIR/lab-console.php"
+
+        cat > "$CONSOLE_FILE" <<'PHP'
+        <?php
+        declare(strict_types=1);
+
+        header('Content-Type: text/html; charset=utf-8');
+
+        $diagnostics = [
+            'hostname' => gethostname() ?: 'unknown',
+            'php_version' => PHP_VERSION,
+            'server_time' => date('Y-m-d H:i:s'),
+            'server_software' => $_SERVER['SERVER_SOFTWARE'] ?? 'unknown',
+            'php_sapi' => PHP_SAPI,
+            'execution_user' => 'Check through server administration',
+        ];
+
+        function h(string $value): string {
+            return htmlspecialchars(
+                $value,
+                ENT_QUOTES | ENT_SUBSTITUTE,
+                'UTF-8'
+            );
+        }
+        ?>
+
+        <!doctype html>
+        <html lang="ko">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Supply Chain Lab Console</title>
+          <style>
+            body {
+              font-family: sans-serif;
+              max-width: 720px;
+              margin: 50px auto;
+              padding: 20px;
+              background: #f5f5f5;
+            }
+
+            main {
+              background: white;
+              padding: 24px;
+              border-radius: 12px;
+            }
+
+            pre {
+              background: #222;
+              color: #9f9;
+              padding: 16px;
+              white-space: pre-wrap;
+              overflow-wrap: anywhere;
+            }
+          </style>
+        </head>
+
+        <body>
+        <main>
+          <h2>Supply Chain Lab Console</h2>
+          <p>Deployment simulation interface</p>
+
+          <h3>Server Diagnostics</h3>
+
+          <pre><?php
+            foreach ($diagnostics as $key => $value) {
+                echo h($key . ': ' . $value) . "\n";
+            }
+          ?></pre>
+        </main>
+        </body>
+        </html>
+        PHP
+
+        test -s "$OUT"
+        test -s "$CONSOLE_FILE"
+
         echo "info-file=$OUT" >> "$GITHUB_OUTPUT"
+        echo "console-file=$CONSOLE_FILE" >> "$GITHUB_OUTPUT"
 
         echo "===== BUILD INFO CREATED ====="
         cat "$OUT"
 
-        echo "Build information generated successfully."
+        echo "===== LAB CONSOLE CREATED ====="
+        ls -lah "$CONSOLE_FILE"
+
+        echo "Build information and lab console generated successfully."
