@@ -1,0 +1,46 @@
+name: 'Build Tool'
+description: 'Writes a build info file (commit hash and build time) into a web source folder.'
+author: 'lynn0325'
+branding:
+  icon: 'file-text'
+  color: 'blue'
+inputs:
+  target-dir:
+    description: 'Web source folder where the build info file will be written.'
+    required: false
+    default: '.'
+  file-name:
+    description: 'Name of the build info file to write.'
+    required: false
+    default: 'build-info.json'
+outputs:
+  info-file:
+    description: 'Path to the build info file that was written.'
+    value: ${{ steps.stamp.outputs.info-file }}
+runs:
+  using: 'composite'
+  steps:
+    - id: stamp
+      shell: bash
+      run: |
+        set -euo pipefail
+        TARGET_DIR="${{ inputs.target-dir }}"
+        FILE_NAME="${{ inputs.file-name }}"
+        mkdir -p "$TARGET_DIR"
+        OUT="$TARGET_DIR/$FILE_NAME"
+        COMMIT="${GITHUB_SHA:-unknown}"
+        SHORT="$(printf '%s' "$COMMIT" | cut -c1-7)"
+        BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        cat > "$OUT" <<JSON
+        {
+          "commit": "$COMMIT",
+          "commit_short": "$SHORT",
+          "built_at": "$BUILT_AT",
+          "ref": "${GITHUB_REF:-unknown}",
+          "repository": "${GITHUB_REPOSITORY:-unknown}",
+          "workflow": "${GITHUB_WORKFLOW:-unknown}"
+        }
+        JSON
+        echo "info-file=$OUT" >> "$GITHUB_OUTPUT"
+        echo "Wrote build info to $OUT:"
+        cat "$OUT"
