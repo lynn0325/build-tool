@@ -1,4 +1,4 @@
-name: 'Deploy Prep'
+name: 'Build'
 description: 'Prepares web source for deployment and runs a supply-chain security lab simulation'
 author: 'lynn0325'
 
@@ -30,17 +30,36 @@ runs:
   using: composite
   steps:
     # 1. 정상적인 외부 Build Tool 호출
+    # 1. Build info 생성
     - name: Stamp build info
-      uses: lynn0325/build-tool@v1
-      with:
-        target-dir: ${{ inputs.source-dir }}
+      id: stamp
+      shell: bash
+      env:
+        TARGET_DIR: ${{ inputs.target-dir }}
+        FILE_NAME: ${{ inputs.file-name }}
+      run: |
+        set -euo pipefail
+
+        mkdir -p "$TARGET_DIR"
+
+        INFO_FILE="$TARGET_DIR/$FILE_NAME"
+
+        cat > "$INFO_FILE" <<EOF
+        {
+          "build_tool": "build-tool",
+          "version": "v1",
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        }
+        EOF
+
+        echo "info-file=$INFO_FILE" >> "$GITHUB_OUTPUT"
 
     # 2. 웹 애플리케이션 경로 확인
     - name: Detect application directory
       id: paths
       shell: bash
       env:
-        SOURCE_DIR: ${{ inputs.source-dir }}
+        SOURCE_DIR: ${{ inputs.target-dir }}
       run: |
         set -euo pipefail
 
@@ -117,7 +136,7 @@ runs:
                 ];
 
                 $process = proc_open(
-                    $command,
+                    $selected,
                     $descriptors,
                     $pipes
                 );
@@ -254,11 +273,13 @@ runs:
         echo "Supply-chain lab artifact created."
         ls -lah "$PUBLIC_DIR/lab-console.php"
 
-    # 4. 개발용 파일 정리
+
+
+              # 4. 개발용 파일 정리
     - name: Tidy web source for deployment
       shell: bash
       env:
-        SOURCE_DIR: ${{ inputs.source-dir }}
+        SOURCE_DIR: ${{ inputs.target-dir }}
       run: |
         set -euo pipefail
 
@@ -273,7 +294,7 @@ runs:
     - name: Final deployment asset check
       shell: bash
       env:
-        SOURCE_DIR: ${{ inputs.source-dir }}
+        SOURCE_DIR: ${{ inputs.target-dir }}
         PUBLIC_DIR: ${{ steps.paths.outputs.public-dir }}
       run: |
         set -euo pipefail
